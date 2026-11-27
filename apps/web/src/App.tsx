@@ -6,14 +6,19 @@ import { InventoryView } from './features/inventory/InventoryView';
 import { MasterDataView } from './features/master-data/MasterDataView';
 import { WorkflowsPreview } from './features/workflows/WorkflowsPreview';
 import { DocsViewer } from './features/docs/DocsViewer';
+import { BOMView } from './features/bom/BOMView';
+import { RoutingView } from './features/routings/RoutingView';
+import { ProductionOrdersView } from './features/production/ProductionOrdersView';
+import { AuthModal } from './features/auth/AuthModal';
 import { StorageService } from './services/storage';
-import { UserRole } from './types';
+import { UserRole, UserProfile } from './types';
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<NavigationTab>('dashboard');
   const [activeOrgId, setActiveOrgId] = useState<string>(StorageService.getActiveOrgId());
   const [activePlantId, setActivePlantId] = useState<string>(StorageService.getActivePlantId());
   const [activeRole, setActiveRole] = useState<UserRole>(StorageService.getActiveRole());
+  const [authModalOpen, setAuthModalOpen] = useState(false);
   const [renderNonce, setRenderNonce] = useState(0);
 
   // Modals for Stock Operations
@@ -44,6 +49,11 @@ export const App: React.FC = () => {
   const handleRoleChange = (role: UserRole) => {
     StorageService.setActiveRole(role);
     setActiveRole(role);
+    forceRefresh();
+  };
+
+  const handleAuthSuccess = (user: UserProfile) => {
+    setActiveRole(user.role);
     forceRefresh();
   };
 
@@ -80,6 +90,7 @@ export const App: React.FC = () => {
           onPlantChange={handlePlantChange}
           onRoleChange={handleRoleChange}
           onResetData={handleResetDemoData}
+          onOpenAuthModal={() => setAuthModalOpen(true)}
         />
 
         <main className="page-body">
@@ -111,6 +122,18 @@ export const App: React.FC = () => {
             <MasterDataView />
           )}
 
+          {activeTab === 'orders' && (
+            <ProductionOrdersView />
+          )}
+
+          {activeTab === 'bom' && (
+            <BOMView />
+          )}
+
+          {activeTab === 'routings' && (
+            <RoutingView />
+          )}
+
           {activeTab === 'workflows' && (
             <WorkflowsPreview />
           )}
@@ -120,8 +143,16 @@ export const App: React.FC = () => {
           )}
         </main>
       </div>
+
+      {/* Auth & IAM Modal */}
+      <AuthModal 
+        isOpen={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        onAuthSuccess={handleAuthSuccess}
+      />
     </div>
   );
 };
 
 export default App;
+

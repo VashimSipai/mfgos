@@ -10,7 +10,10 @@ import {
   Supplier, 
   Customer, 
   Operation, 
-  Workflow 
+  Workflow,
+  BillOfMaterial,
+  ManufacturingRouting,
+  ProductionOrder
 } from '../types';
 
 export const INITIAL_ORGANIZATIONS: Organization[] = [
@@ -447,3 +450,262 @@ export const INITIAL_WORKFLOWS: Workflow[] = [
     ]
   }
 ];
+
+// ============================================================================
+// PHASE 2 SEED DATA: BOM, ROUTINGS & PRODUCTION ORDERS
+// ============================================================================
+
+export const INITIAL_BOMS: BillOfMaterial[] = [
+  {
+    id: 'bom-gear-01',
+    product_item_id: 'item-gear-01',
+    bom_code: 'BOM-GEAR-REV-B',
+    version: '2.1',
+    is_active: true,
+    components: [
+      {
+        id: 'bom-c-1',
+        bom_id: 'bom-gear-01',
+        component_item_id: 'item-steel-02', // RM-STEEL-4140
+        quantity_per_unit: 2.5,
+        scrap_percentage: 4.0,
+        remarks: 'Chrome-moly steel blank with turning machining allowance'
+      },
+      {
+        id: 'bom-c-2',
+        bom_id: 'bom-gear-01',
+        component_item_id: 'item-brg-03', // RM-BRG-6205
+        quantity_per_unit: 1.0,
+        scrap_percentage: 1.0,
+        remarks: 'Direct press-fit inner race bearing'
+      },
+      {
+        id: 'bom-c-3',
+        bom_id: 'bom-gear-01',
+        component_item_id: 'item-bolt-04', // RM-BOLT-M8
+        quantity_per_unit: 4.0,
+        scrap_percentage: 2.0,
+        remarks: 'Hub retaining fasteners'
+      }
+    ]
+  }
+];
+
+export const INITIAL_ROUTINGS: ManufacturingRouting[] = [
+  {
+    id: 'rt-gear-01',
+    product_item_id: 'item-gear-01',
+    code: 'RT-GEAR-MOD4',
+    name: 'Precision Helical Gear Machining Route',
+    version: '1.4',
+    is_active: true,
+    steps: [
+      {
+        id: 'rts-1',
+        routing_id: 'rt-gear-01',
+        sequence_order: 1,
+        operation_id: 'op-turn',
+        work_center_id: 'wc-cnc-01',
+        setup_time_mins: 30,
+        cycle_time_mins: 28,
+        required_role: 'PROD_OPERATOR',
+        instructions: 'Chuck round bar stock. Face, turn OD to 142.5mm and bore to 45mm H7.'
+      },
+      {
+        id: 'rts-2',
+        routing_id: 'rt-gear-01',
+        sequence_order: 2,
+        operation_id: 'op-hob',
+        work_center_id: 'wc-hob-01',
+        setup_time_mins: 45,
+        cycle_time_mins: 42,
+        required_role: 'PROD_OPERATOR',
+        instructions: 'Mount blank on hydraulic arbor. Hob 32 teeth at 15-degree helix angle.'
+      },
+      {
+        id: 'rts-3',
+        routing_id: 'rt-gear-01',
+        sequence_order: 3,
+        operation_id: 'op-cmm',
+        work_center_id: 'wc-cmm-01',
+        setup_time_mins: 15,
+        cycle_time_mins: 15,
+        required_role: 'QC_INSPECTOR',
+        instructions: 'Zeiss CMM automated probe run for lead/involute profile error and runout.'
+      }
+    ]
+  }
+];
+
+export const INITIAL_PRODUCTION_ORDERS: ProductionOrder[] = [
+  {
+    id: 'po-2026-001',
+    order_number: 'PO-2026-001',
+    product_item_id: 'item-gear-01',
+    bom_id: 'bom-gear-01',
+    routing_id: 'rt-gear-01',
+    target_quantity: 100,
+    completed_quantity: 96,
+    scrap_quantity: 4,
+    status: 'IN_PROGRESS',
+    batch_lot_number: 'HEAT-2026-G1',
+    priority: 'HIGH',
+    start_date: new Date(Date.now() - 86400000 * 2).toISOString().split('T')[0],
+    due_date: new Date(Date.now() + 86400000 * 3).toISOString().split('T')[0],
+    created_at: new Date(Date.now() - 86400000 * 3).toISOString(),
+    operations: [
+      {
+        id: 'po-op-1',
+        production_order_id: 'po-2026-001',
+        sequence_order: 1,
+        operation_id: 'op-turn',
+        operation_name: 'Precision Bar Facing, Turning & Boring',
+        work_center_id: 'wc-cnc-01',
+        work_center_name: 'Haas ST-30Y CNC Turning Center',
+        status: 'COMPLETED',
+        completed_qty: 98,
+        scrap_qty: 2,
+        defect_reason: 'TOOL_WEAR',
+        operator_name: 'Mateo Rossi',
+        started_at: new Date(Date.now() - 86400000 * 2).toISOString(),
+        completed_at: new Date(Date.now() - 86400000 * 1).toISOString()
+      },
+      {
+        id: 'po-op-2',
+        production_order_id: 'po-2026-001',
+        sequence_order: 2,
+        operation_id: 'op-hob',
+        operation_name: 'High-Speed Involute Gear Teeth Hobbing',
+        work_center_id: 'wc-hob-01',
+        work_center_name: 'Liebherr LC-280 CNC Gear Hobbing',
+        status: 'RUNNING',
+        completed_qty: 54,
+        scrap_qty: 1,
+        defect_reason: 'DIMENSION_OUT_OF_SPEC',
+        operator_name: 'Mateo Rossi',
+        started_at: new Date(Date.now() - 3600000 * 4).toISOString()
+      },
+      {
+        id: 'po-op-3',
+        production_order_id: 'po-2026-001',
+        sequence_order: 3,
+        operation_id: 'op-cmm',
+        operation_name: 'CMM Dimensional & Tooth Profile Quality Gate',
+        work_center_id: 'wc-cmm-01',
+        work_center_name: 'Zeiss Contura CMM Optical Station',
+        status: 'PENDING',
+        completed_qty: 0,
+        scrap_qty: 0
+      }
+    ]
+  },
+  {
+    id: 'po-2026-002',
+    order_number: 'PO-2026-002',
+    product_item_id: 'item-gear-01',
+    bom_id: 'bom-gear-01',
+    routing_id: 'rt-gear-01',
+    target_quantity: 50,
+    completed_quantity: 0,
+    scrap_quantity: 0,
+    status: 'RELEASED',
+    batch_lot_number: 'HEAT-2026-G2',
+    priority: 'NORMAL',
+    start_date: new Date().toISOString().split('T')[0],
+    due_date: new Date(Date.now() + 86400000 * 7).toISOString().split('T')[0],
+    created_at: new Date(Date.now() - 86400000).toISOString(),
+    operations: [
+      {
+        id: 'po-op-21',
+        production_order_id: 'po-2026-002',
+        sequence_order: 1,
+        operation_id: 'op-turn',
+        operation_name: 'Precision Bar Facing, Turning & Boring',
+        work_center_id: 'wc-cnc-01',
+        work_center_name: 'Haas ST-30Y CNC Turning Center',
+        status: 'PENDING',
+        completed_qty: 0,
+        scrap_qty: 0
+      },
+      {
+        id: 'po-op-22',
+        production_order_id: 'po-2026-002',
+        sequence_order: 2,
+        operation_id: 'op-hob',
+        operation_name: 'High-Speed Involute Gear Teeth Hobbing',
+        work_center_id: 'wc-hob-01',
+        work_center_name: 'Liebherr LC-280 CNC Gear Hobbing',
+        status: 'PENDING',
+        completed_qty: 0,
+        scrap_qty: 0
+      },
+      {
+        id: 'po-op-23',
+        production_order_id: 'po-2026-002',
+        sequence_order: 3,
+        operation_id: 'op-cmm',
+        operation_name: 'CMM Dimensional & Tooth Profile Quality Gate',
+        work_center_id: 'wc-cmm-01',
+        work_center_name: 'Zeiss Contura CMM Optical Station',
+        status: 'PENDING',
+        completed_qty: 0,
+        scrap_qty: 0
+      }
+    ]
+  },
+  {
+    id: 'po-2026-003',
+    order_number: 'PO-2026-003',
+    product_item_id: 'item-gear-01',
+    bom_id: 'bom-gear-01',
+    routing_id: 'rt-gear-01',
+    target_quantity: 200,
+    completed_quantity: 0,
+    scrap_quantity: 0,
+    status: 'PLANNED',
+    batch_lot_number: 'HEAT-2026-G3',
+    priority: 'URGENT',
+    start_date: new Date(Date.now() + 86400000 * 4).toISOString().split('T')[0],
+    due_date: new Date(Date.now() + 86400000 * 12).toISOString().split('T')[0],
+    created_at: new Date().toISOString(),
+    operations: [
+      {
+        id: 'po-op-31',
+        production_order_id: 'po-2026-003',
+        sequence_order: 1,
+        operation_id: 'op-turn',
+        operation_name: 'Precision Bar Facing, Turning & Boring',
+        work_center_id: 'wc-cnc-01',
+        work_center_name: 'Haas ST-30Y CNC Turning Center',
+        status: 'PENDING',
+        completed_qty: 0,
+        scrap_qty: 0
+      },
+      {
+        id: 'po-op-32',
+        production_order_id: 'po-2026-003',
+        sequence_order: 2,
+        operation_id: 'op-hob',
+        operation_name: 'High-Speed Involute Gear Teeth Hobbing',
+        work_center_id: 'wc-hob-01',
+        work_center_name: 'Liebherr LC-280 CNC Gear Hobbing',
+        status: 'PENDING',
+        completed_qty: 0,
+        scrap_qty: 0
+      },
+      {
+        id: 'po-op-33',
+        production_order_id: 'po-2026-003',
+        sequence_order: 3,
+        operation_id: 'op-cmm',
+        operation_name: 'CMM Dimensional & Tooth Profile Quality Gate',
+        work_center_id: 'wc-cmm-01',
+        work_center_name: 'Zeiss Contura CMM Optical Station',
+        status: 'PENDING',
+        completed_qty: 0,
+        scrap_qty: 0
+      }
+    ]
+  }
+];
+

@@ -1,17 +1,17 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { 
   DollarSign, 
   Package, 
   AlertTriangle, 
   History, 
   PlusCircle, 
-  ArrowRightLeft, 
-  Sliders, 
-  CheckCircle2, 
-  ArrowUpRight,
-  ShieldCheck,
+  FileDown,
+  ArrowRightLeft,
+  Sliders,
   TrendingUp,
-  FileDown
+  Boxes,
+  ArrowUpRight,
+  ClipboardList
 } from 'lucide-react';
 import { StorageService } from '../../services/storage';
 
@@ -30,204 +30,228 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenAdjustModal,
   onNavigateToTab
 }) => {
+  const [activePanelTab, setActivePanelTab] = useState<'inventory' | 'orders' | 'ledger'>('inventory');
+  const [quickActionMenuOpen, setQuickActionMenuOpen] = useState(false);
+
   const items = StorageService.getItems();
   const warehouses = StorageService.getWarehouses();
   const stockList = StorageService.getStockBalances();
   const movements = StorageService.getStockMovements();
-  const workflows = StorageService.getWorkflows();
-  const activeWf = workflows[0];
+  const orders = StorageService.getProductionOrders();
+  const activeOrders = orders.filter(o => o.status !== 'COMPLETED');
 
-  // Calculate Metrics
+  // Metrics
   const totalValue = stockList.reduce((acc, curr) => {
     const itm = items.find(i => i.id === curr.item_id);
     return acc + (curr.current_quantity * (itm?.standard_cost || 0));
   }, 0);
 
-  const lowStockCount = stockList.filter(s => {
+  const lowStockItems = stockList.filter(s => {
     const itm = items.find(i => i.id === s.item_id);
     return itm && s.current_quantity <= itm.safety_stock;
-  }).length;
+  });
 
   return (
     <div>
-      {/* Header Banner */}
-      <div style={{ marginBottom: 28, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, letterSpacing: '-0.02em', color: '#fff' }}>
-            Manufacturing Operations Dashboard
-          </h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginTop: 4 }}>
-            Real-time shop-floor execution, immutable stock ledger, and configurable routing.
+      {/* Header Banner - Calm, Uncluttered */}
+      <div className="page-header">
+        <div className="page-title-group">
+          <h1 className="page-title">Operations Dashboard</h1>
+          <p className="page-subtitle">
+            Real-time manufacturing execution, warehouse inventory balances, and immutable stock audit trail.
           </p>
         </div>
 
-        {/* Quick Action Buttons */}
-        <div style={{ display: 'flex', gap: 10 }}>
-          <button className="btn btn-primary" onClick={onOpenReceiveModal}>
-            <PlusCircle size={16} />
-            <span>Receive Goods</span>
+        {/* Primary Action Button with Dropdown Menu */}
+        <div className="page-actions" style={{ position: 'relative' }}>
+          <button 
+            className="btn btn-primary"
+            onClick={() => setQuickActionMenuOpen(!quickActionMenuOpen)}
+          >
+            <PlusCircle size={15} />
+            <span>Record Movement</span>
           </button>
-          <button className="btn btn-secondary" onClick={onOpenIssueModal}>
-            <FileDown size={16} />
-            <span>Issue Material</span>
-          </button>
-          <button className="btn btn-secondary" onClick={onOpenTransferModal}>
-            <ArrowRightLeft size={16} />
-            <span>Transfer</span>
-          </button>
-          <button className="btn btn-secondary" onClick={onOpenAdjustModal}>
-            <Sliders size={16} />
-            <span>Audit Count</span>
-          </button>
+
+          {quickActionMenuOpen && (
+            <div className="dropdown-menu">
+              <button
+                className="dropdown-item"
+                onClick={() => { setQuickActionMenuOpen(false); onOpenReceiveModal(); }}
+              >
+                <PlusCircle size={14} style={{ color: 'var(--accent-emerald)' }} />
+                <span>Receive Goods (Inward)</span>
+              </button>
+              <button
+                className="dropdown-item"
+                onClick={() => { setQuickActionMenuOpen(false); onOpenIssueModal(); }}
+              >
+                <FileDown size={14} style={{ color: 'var(--primary)' }} />
+                <span>Issue to Production</span>
+              </button>
+              <button
+                className="dropdown-item"
+                onClick={() => { setQuickActionMenuOpen(false); onOpenTransferModal(); }}
+              >
+                <ArrowRightLeft size={14} style={{ color: 'var(--accent-purple)' }} />
+                <span>Warehouse Transfer</span>
+              </button>
+              <button
+                className="dropdown-item"
+                onClick={() => { setQuickActionMenuOpen(false); onOpenAdjustModal(); }}
+              >
+                <Sliders size={14} style={{ color: 'var(--accent-amber)' }} />
+                <span>Cycle Count Audit</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* KPI Metric Cards */}
+      {/* KPI Metric Cards - Flat, Clean, High Legibility */}
       <div className="metrics-grid">
-        <div className="kpi-card" style={{ '--kpi-glow': 'var(--primary)' } as React.CSSProperties}>
+        <div className="kpi-card">
           <div className="kpi-top">
-            <span className="kpi-label">Total Inventory Valuation</span>
-            <div className="kpi-icon-box">
-              <DollarSign size={20} />
-            </div>
+            <span className="kpi-label">Inventory Valuation</span>
+            <DollarSign size={15} style={{ color: 'var(--primary)' }} />
           </div>
           <div className="kpi-value">
             ${totalValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
           <div className="kpi-footer">
-            <TrendingUp size={14} style={{ color: 'var(--accent-emerald)' }} />
-            <span>Reconciled across {warehouses.length} active warehouses</span>
+            <TrendingUp size={12} style={{ color: 'var(--accent-emerald)' }} />
+            <span>Reconciled across {warehouses.length} warehouses</span>
           </div>
         </div>
 
-        <div className="kpi-card" style={{ '--kpi-glow': 'var(--secondary)' } as React.CSSProperties}>
+        <div className="kpi-card">
           <div className="kpi-top">
-            <span className="kpi-label">Active Items & SKUs</span>
-            <div className="kpi-icon-box">
-              <Package size={20} />
-            </div>
+            <span className="kpi-label">Catalog SKUs</span>
+            <Package size={15} style={{ color: 'var(--text-dim)' }} />
           </div>
           <div className="kpi-value">
             {items.length}
           </div>
           <div className="kpi-footer">
-            <span>Finished Goods, Raw Bars & Fasteners</span>
+            <span>Finished Goods & Raw Materials</span>
           </div>
         </div>
 
-        <div className="kpi-card" style={{ '--kpi-glow': lowStockCount > 0 ? 'var(--accent-amber)' : 'var(--accent-emerald)' } as React.CSSProperties}>
+        <div className="kpi-card">
           <div className="kpi-top">
-            <span className="kpi-label">Low Stock Alerts</span>
-            <div className="kpi-icon-box">
-              <AlertTriangle size={20} />
-            </div>
+            <span className="kpi-label">Reorder Alerts</span>
+            <AlertTriangle 
+              size={15} 
+              style={{ color: lowStockItems.length > 0 ? 'var(--accent-amber)' : 'var(--text-dim)' }} 
+            />
           </div>
-          <div className="kpi-value" style={{ color: lowStockCount > 0 ? 'var(--accent-amber)' : '#fff' }}>
-            {lowStockCount}
+          <div 
+            className="kpi-value" 
+            style={{ color: lowStockItems.length > 0 ? 'var(--accent-amber)' : '#fff' }}
+          >
+            {lowStockItems.length}
           </div>
           <div className="kpi-footer">
-            <span>{lowStockCount > 0 ? 'Items below safety threshold' : 'All inventory within safe levels'}</span>
+            <span>{lowStockItems.length > 0 ? 'Items below safety threshold' : 'All buffer stocks optimal'}</span>
           </div>
         </div>
 
-        <div className="kpi-card" style={{ '--kpi-glow': 'var(--accent-cyan)' } as React.CSSProperties}>
+        <div className="kpi-card">
           <div className="kpi-top">
-            <span className="kpi-label">Ledger Movements</span>
-            <div className="kpi-icon-box">
-              <History size={20} />
-            </div>
+            <span className="kpi-label">Audited Transactions</span>
+            <History size={15} style={{ color: 'var(--text-dim)' }} />
           </div>
           <div className="kpi-value">
             {movements.length}
           </div>
           <div className="kpi-footer">
-            <CheckCircle2 size={14} style={{ color: 'var(--accent-emerald)' }} />
-            <span>100% Immutable transaction audit trail</span>
+            <span>Immutable double-entry ledger</span>
           </div>
         </div>
       </div>
 
-      {/* Main Innovation Banner: Configurable Workflow Pipeline Showcase */}
-      <div className="glass-card" style={{ marginBottom: 28, borderLeft: '4px solid var(--primary)' }}>
-        <div className="card-header-row">
+      {/* End-to-End Manufacturing Flow Strip */}
+      <div className="flow-strip">
+        <button className="flow-step-pill" onClick={() => onNavigateToTab('bom')}>
+          <div className="flow-step-num">01</div>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span className="badge badge-cyan">Major Project Innovation</span>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)' }}>
-                {activeWf?.code}
-              </span>
-            </div>
-            <h2 className="card-title" style={{ marginTop: 6 }}>
-              Configurable Workflow Engine: {activeWf?.name}
-            </h2>
-            <p className="card-subtitle">
-              {activeWf?.description} (Configured via database metadata without code modification)
-            </p>
+            <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#fff' }}>Define BOM & Routing</div>
+            <div style={{ fontSize: '0.6875rem', color: 'var(--text-dim)' }}>Recipes, scrap & stations</div>
           </div>
-          <button 
-            className="btn btn-secondary btn-sm"
-            onClick={() => onNavigateToTab('workflows')}
-          >
-            <span>Explore Workflows</span>
-            <ArrowUpRight size={14} />
-          </button>
-        </div>
-
-        {/* Stepper Pipeline */}
-        <div className="workflow-stepper">
-          {activeWf?.stages.map((stage, idx) => (
-            <React.Fragment key={stage.id}>
-              <div className={`workflow-step-card ${stage.requires_qc ? 'active' : ''}`}>
-                <div className="step-num-badge">
-                  <span>STAGE 0{stage.sequence_order}</span>
-                  {stage.requires_qc && (
-                    <span className="badge badge-purple" style={{ fontSize: '0.625rem', padding: '1px 6px' }}>
-                      QC Gate
-                    </span>
-                  )}
-                </div>
-                <div className="step-name">
-                  {stage.stage_name}
-                </div>
-                <div className="step-meta">
-                  Role: <strong style={{ color: 'var(--primary)' }}>{stage.required_role}</strong>
-                </div>
-              </div>
-              {idx < activeWf.stages.length - 1 && (
-                <div className="step-arrow">→</div>
-              )}
-            </React.Fragment>
-          ))}
-        </div>
+        </button>
+        <button className="flow-step-pill" onClick={() => onNavigateToTab('inventory')}>
+          <div className="flow-step-num">02</div>
+          <div>
+            <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#fff' }}>Verify Stock Ledger</div>
+            <div style={{ fontSize: '0.6875rem', color: 'var(--text-dim)' }}>Double-entry yard balance</div>
+          </div>
+        </button>
+        <button className="flow-step-pill" onClick={() => onNavigateToTab('orders')}>
+          <div className="flow-step-num">03</div>
+          <div>
+            <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#fff' }}>Release Work Orders</div>
+            <div style={{ fontSize: '0.6875rem', color: 'var(--text-dim)' }}>Batch traveler & WIP</div>
+          </div>
+        </button>
+        <button className="flow-step-pill" onClick={() => onNavigateToTab('workflows')}>
+          <div className="flow-step-num">04</div>
+          <div>
+            <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#fff' }}>Configure Workflows</div>
+            <div style={{ fontSize: '0.6875rem', color: 'var(--text-dim)' }}>Adapt industry without code</div>
+          </div>
+        </button>
       </div>
 
-      {/* Two Column Grid: Warehouse Inventory vs. Recent Ledger Activity */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(460px, 1fr))', gap: 24 }}>
-        
-        {/* Left: Current Stock Summary */}
-        <div className="glass-card">
-          <div className="card-header-row">
-            <div>
-              <h2 className="card-title">Real-Time Warehouse Balances</h2>
-              <p className="card-subtitle">Current physical balances vs safety stock</p>
-            </div>
-            <button 
-              className="btn btn-secondary btn-sm"
-              onClick={() => onNavigateToTab('inventory')}
+      {/* Main Focus Panel: Clean Segmented View */}
+      <div className="card" style={{ padding: 0 }}>
+        {/* Panel Header & Segmented Tabs */}
+        <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+          <div className="segmented-control">
+            <button
+              className={`segmented-btn ${activePanelTab === 'inventory' ? 'active' : ''}`}
+              onClick={() => setActivePanelTab('inventory')}
             >
-              <span>View Full Ledger</span>
+              <Boxes size={14} />
+              <span>Warehouse Stock Balances</span>
+              {lowStockItems.length > 0 && (
+                <span className="status-dot status-dot-amber" title="Low stock warning" />
+              )}
+            </button>
+            <button
+              className={`segmented-btn ${activePanelTab === 'orders' ? 'active' : ''}`}
+              onClick={() => setActivePanelTab('orders')}
+            >
+              <ClipboardList size={14} />
+              <span>Active Orders ({activeOrders.length})</span>
+            </button>
+            <button
+              className={`segmented-btn ${activePanelTab === 'ledger' ? 'active' : ''}`}
+              onClick={() => setActivePanelTab('ledger')}
+            >
+              <History size={14} />
+              <span>Recent Ledger Activity</span>
             </button>
           </div>
 
-          <div className="table-wrapper">
+          <button 
+            className="btn btn-secondary btn-sm"
+            onClick={() => onNavigateToTab(activePanelTab === 'orders' ? 'orders' : 'inventory')}
+          >
+            <span>Open Full View</span>
+            <ArrowUpRight size={13} />
+          </button>
+        </div>
+
+        {/* Tab 1: Current Warehouse Balances */}
+        {activePanelTab === 'inventory' && (
+          <div className="table-wrapper" style={{ border: 'none', borderRadius: 0 }}>
             <table className="mfgos-table">
               <thead>
                 <tr>
-                  <th>Item SKU</th>
-                  <th>Warehouse</th>
-                  <th>On Hand</th>
-                  <th>Safety</th>
-                  <th>Status</th>
+                  <th>Item SKU & Description</th>
+                  <th>Warehouse Location</th>
+                  <th>On-Hand Stock</th>
+                  <th>Safety Threshold</th>
+                  <th>Inventory Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -239,29 +263,30 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   return (
                     <tr key={stock.id}>
                       <td>
-                        <div style={{ fontWeight: 600 }}>{itm?.name}</div>
-                        <span className="sku-tag">{itm?.sku}</span>
+                        <div style={{ fontWeight: 600, color: '#fff' }}>{itm?.name}</div>
+                        <span className="sku-tag" style={{ marginTop: 2 }}>{itm?.sku}</span>
                       </td>
                       <td>
-                        <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-                          {wh?.code}
-                        </span>
+                        <span style={{ color: 'var(--text-muted)' }}>{wh?.name}</span>
                       </td>
                       <td>
-                        <strong style={{ fontSize: '1rem', color: isLow ? 'var(--accent-amber)' : '#fff' }}>
+                        <strong style={{ fontSize: '0.9rem', color: isLow ? 'var(--accent-amber)' : '#fff', fontFamily: 'var(--font-mono)' }}>
                           {stock.current_quantity}
                         </strong>{' '}
                         <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>{itm?.uom}</span>
                       </td>
-                      <td style={{ fontSize: '0.8125rem', color: 'var(--text-dim)' }}>
-                        {itm?.safety_stock} {itm?.uom}
+                      <td>
+                        <span style={{ color: 'var(--text-dim)', fontFamily: 'var(--font-mono)' }}>
+                          {itm?.safety_stock} {itm?.uom}
+                        </span>
                       </td>
                       <td>
-                        {isLow ? (
-                          <span className="badge badge-amber">Low Stock</span>
-                        ) : (
-                          <span className="badge badge-emerald">Optimal</span>
-                        )}
+                        <div className="status-pill">
+                          <span className={`status-dot ${isLow ? 'status-dot-amber' : 'status-dot-emerald'}`} />
+                          <span style={{ color: isLow ? 'var(--accent-amber)' : 'var(--text-muted)' }}>
+                            {isLow ? 'Reorder Warning' : 'Optimal Level'}
+                          </span>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -269,69 +294,122 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </tbody>
             </table>
           </div>
-        </div>
+        )}
 
-        {/* Right: Immutable Stock Movements Feed */}
-        <div className="glass-card">
-          <div className="card-header-row">
-            <div>
-              <h2 className="card-title">Auditable Stock Movement Ledger</h2>
-              <p className="card-subtitle">Zero-overwrite chronological transaction stream</p>
-            </div>
-            <span className="badge badge-emerald">
-              <ShieldCheck size={12} />
-              <span>ACID Verified</span>
-            </span>
+        {/* Tab 2: Active Production Orders */}
+        {activePanelTab === 'orders' && (
+          <div className="table-wrapper" style={{ border: 'none', borderRadius: 0 }}>
+            <table className="mfgos-table">
+              <thead>
+                <tr>
+                  <th>Order #</th>
+                  <th>Product</th>
+                  <th>Batch Lot</th>
+                  <th>Progress</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {activeOrders.length > 0 ? activeOrders.map(ord => {
+                  const prod = items.find(i => i.id === ord.product_item_id);
+                  const pct = ord.target_quantity > 0 ? Math.min(100, Math.round((ord.completed_quantity / ord.target_quantity) * 100)) : 0;
+                  return (
+                    <tr key={ord.id}>
+                      <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--primary)' }}>
+                        {ord.order_number}
+                      </td>
+                      <td>
+                        <div style={{ fontWeight: 600, color: '#fff' }}>{prod?.name}</div>
+                        <span className="sku-tag" style={{ marginTop: 2 }}>{prod?.sku}</span>
+                      </td>
+                      <td style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
+                        {ord.batch_lot_number}
+                      </td>
+                      <td style={{ minWidth: 150 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', marginBottom: 4 }}>
+                          <span style={{ color: '#fff', fontWeight: 600 }}>{ord.completed_quantity} / {ord.target_quantity} pcs</span>
+                          <span style={{ color: 'var(--text-dim)' }}>{pct}%</span>
+                        </div>
+                        <div className="progress-track">
+                          <div className="progress-fill" style={{ width: `${pct}%`, background: 'var(--primary)' }} />
+                        </div>
+                      </td>
+                      <td>
+                        <div className="status-pill">
+                          <span className={`status-dot ${ord.status === 'IN_PROGRESS' ? 'status-dot-sky' : 'status-dot-amber'}`} />
+                          <span>{ord.status.replace('_', ' ')}</span>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                }) : (
+                  <tr>
+                    <td colSpan={5} style={{ textAlign: 'center', padding: 28, color: 'var(--text-dim)' }}>
+                      No active orders on the shop floor.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
           </div>
+        )}
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {movements.slice(0, 5).map(mov => {
-              const isPositive = mov.quantity > 0;
-              return (
-                <div 
-                  key={mov.id}
-                  style={{
-                    background: 'rgba(255, 255, 255, 0.02)',
-                    border: '1px solid var(--border-subtle)',
-                    borderRadius: 'var(--radius-md)',
-                    padding: '12px 16px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between'
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                    <span className={`movement-tag movement-${mov.movement_type}`}>
-                      {mov.movement_type}
-                    </span>
-                    <div>
-                      <div style={{ fontSize: '0.875rem', fontWeight: 600, color: '#fff' }}>
-                        {mov.item_name}
-                      </div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
-                        Ref: <strong style={{ color: 'var(--text-muted)' }}>{mov.reference_id}</strong> • Whs: {mov.warehouse_code}
-                      </div>
-                    </div>
-                  </div>
+        {/* Tab 3: Recent Ledger Activity */}
+        {activePanelTab === 'ledger' && (
+          <div className="table-wrapper" style={{ border: 'none', borderRadius: 0 }}>
+            <table className="mfgos-table">
+              <thead>
+                <tr>
+                  <th>Timestamp</th>
+                  <th>Type</th>
+                  <th>Item SKU</th>
+                  <th>Quantity Shift</th>
+                  <th>Reference Document</th>
+                  <th>Operator</th>
+                </tr>
+              </thead>
+              <tbody>
+                {movements.slice(0, 8).map(m => {
+                  const itm = items.find(i => i.id === m.item_id);
+                  const isIn = m.quantity > 0;
 
-                  <div style={{ textAlign: 'right' }}>
-                    <div style={{ 
-                      fontSize: '1rem', 
-                      fontWeight: 700, 
-                      color: isPositive ? 'var(--accent-emerald)' : 'var(--accent-rose)' 
-                    }}>
-                      {isPositive ? `+${mov.quantity}` : mov.quantity}
-                    </div>
-                    <div style={{ fontSize: '0.6875rem', color: 'var(--text-dim)' }}>
-                      {new Date(mov.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+                  return (
+                    <tr key={m.id}>
+                      <td style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-dim)' }}>
+                        {new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </td>
+                      <td>
+                        <span className="sku-tag" style={{ textTransform: 'uppercase' }}>
+                          {m.movement_type}
+                        </span>
+                      </td>
+                      <td>
+                        <span style={{ fontWeight: 600, color: '#fff' }}>{itm?.sku}</span>
+                      </td>
+                      <td>
+                        <strong 
+                          style={{ 
+                            fontFamily: 'var(--font-mono)', 
+                            color: isIn ? 'var(--accent-emerald)' : 'var(--accent-rose)' 
+                          }}
+                        >
+                          {isIn ? `+${m.quantity}` : m.quantity}
+                        </strong>{' '}
+                        <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>{itm?.uom}</span>
+                      </td>
+                      <td style={{ color: 'var(--text-muted)' }}>
+                        {m.reference_id || '—'}
+                      </td>
+                      <td style={{ color: 'var(--text-dim)' }}>
+                        {m.created_by_name || 'System Operator'}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
-        </div>
-
+        )}
       </div>
     </div>
   );

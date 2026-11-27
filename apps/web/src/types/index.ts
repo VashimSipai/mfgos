@@ -157,3 +157,113 @@ export interface Workflow {
   stages: WorkflowStage[];
   is_active: boolean;
 }
+
+// ============================================================================
+// PHASE 2 TYPES: MANUFACTURING CORE & PRODUCTION LIFECYCLE
+// ============================================================================
+
+export interface BOMComponent {
+  id: string;
+  bom_id: string;
+  component_item_id: string;
+  quantity_per_unit: number;
+  scrap_percentage: number;
+  remarks?: string;
+}
+
+export interface BillOfMaterial {
+  id: string;
+  product_item_id: string;
+  bom_code: string;
+  version: string;
+  is_active: boolean;
+  components: BOMComponent[];
+}
+
+export interface MaterialExplosionRequirement {
+  component_item_id: string;
+  component_sku: string;
+  component_name: string;
+  uom: string;
+  unit_qty: number;
+  scrap_pct: number;
+  total_required_qty: number;
+  available_qty: number;
+  shortage_qty: number;
+  standard_cost: number;
+  total_estimated_cost: number;
+}
+
+export interface RoutingOperationStep {
+  id: string;
+  routing_id: string;
+  sequence_order: number;
+  operation_id: string;
+  work_center_id: string;
+  setup_time_mins: number;
+  cycle_time_mins: number;
+  required_role: UserRole;
+  instructions?: string;
+}
+
+export interface ManufacturingRouting {
+  id: string;
+  product_item_id: string;
+  code: string;
+  name: string;
+  version: string;
+  steps: RoutingOperationStep[];
+  is_active: boolean;
+}
+
+export type ProductionOrderStatus = 
+  | 'DRAFT' 
+  | 'PLANNED' 
+  | 'RELEASED' 
+  | 'IN_PROGRESS' 
+  | 'COMPLETED' 
+  | 'CANCELLED';
+
+export type DefectCategory = 
+  | 'DIMENSION_OUT_OF_SPEC' 
+  | 'TOOL_WEAR' 
+  | 'SURFACE_DEFECT' 
+  | 'MATERIAL_POROSITY' 
+  | 'OPERATOR_ERROR' 
+  | 'SETUP_PART';
+
+export interface ProductionOrderOperation {
+  id: string;
+  production_order_id: string;
+  sequence_order: number;
+  operation_id: string;
+  operation_name: string;
+  work_center_id: string;
+  work_center_name: string;
+  status: 'PENDING' | 'RUNNING' | 'COMPLETED';
+  completed_qty: number;
+  scrap_qty: number;
+  defect_reason?: string;
+  operator_name?: string;
+  started_at?: string;
+  completed_at?: string;
+}
+
+export interface ProductionOrder {
+  id: string;
+  order_number: string;
+  product_item_id: string;
+  bom_id: string;
+  routing_id: string;
+  target_quantity: number;
+  completed_quantity: number;
+  scrap_quantity: number;
+  status: ProductionOrderStatus;
+  batch_lot_number: string;
+  priority: 'NORMAL' | 'HIGH' | 'URGENT';
+  start_date: string;
+  due_date: string;
+  created_at: string;
+  operations: ProductionOrderOperation[];
+}
+

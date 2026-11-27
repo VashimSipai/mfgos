@@ -1,9 +1,7 @@
 import React, { useState } from 'react';
 import { 
   Plus, 
-  ShieldCheck, 
   ArrowRight,
-  CheckCircle2,
   X
 } from 'lucide-react';
 import { StorageService } from '../../services/storage';
@@ -53,52 +51,58 @@ export const WorkflowsPreview: React.FC = () => {
     setAddStageModalOpen(false);
   };
 
+  const handleToggleQcGate = (stageId: string) => {
+    setWorkflows(prev => prev.map(wf => {
+      if (wf.id !== activeWorkflow.id) return wf;
+      return {
+        ...wf,
+        stages: wf.stages.map(s => s.id === stageId ? { ...s, requires_qc: !s.requires_qc } : s)
+      };
+    }));
+  };
+
   return (
     <div>
       {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24 }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span className="badge badge-cyan">Core Project Innovation</span>
-            <span style={{ fontSize: '0.8125rem', color: 'var(--text-dim)' }}>Metadata-Driven Architecture</span>
-          </div>
-          <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#fff', marginTop: 6 }}>
-            Configurable Manufacturing Workflow Engine
-          </h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginTop: 4 }}>
-            Adapt production routes, gating quality checkpoints, and role access dynamically without rewriting code.
+      <div className="page-header">
+        <div className="page-title-group">
+          <h1 className="page-title">Configurable Workflow Routing Engine</h1>
+          <p className="page-subtitle">
+            Dynamic finite state machine routing, gating quality checkpoints, and role access without code changes.
           </p>
         </div>
 
-        <button className="btn btn-primary" onClick={() => setAddStageModalOpen(true)}>
-          <Plus size={16} />
-          <span>Add Custom Stage</span>
-        </button>
+        <div className="page-actions">
+          <button className="btn btn-primary btn-sm" onClick={() => setAddStageModalOpen(true)}>
+            <Plus size={14} />
+            <span>Add Stage</span>
+          </button>
+        </div>
       </div>
 
       {/* Industry Workflow Selector (Dynamic Adaptability Showcase) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 16, marginBottom: 28 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 16, marginBottom: 24 }}>
         {workflows.map(wf => {
           const isSelected = wf.id === activeWorkflow.id;
           return (
             <div 
               key={wf.id}
               onClick={() => setSelectedWorkflowId(wf.id)}
-              className="glass-card"
+              className="card"
               style={{
                 cursor: 'pointer',
                 borderColor: isSelected ? 'var(--primary)' : 'var(--border-subtle)',
-                background: isSelected ? 'linear-gradient(135deg, rgba(56, 189, 248, 0.08), rgba(129, 140, 248, 0.04))' : 'var(--bg-card)'
+                background: isSelected ? 'var(--bg-subtle)' : 'var(--bg-card)'
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                 <span className="sku-tag">{wf.code}</span>
                 <span className="badge badge-purple">{wf.industry_preset}</span>
               </div>
-              <h3 style={{ fontSize: '1.125rem', fontWeight: 700, color: '#fff', marginBottom: 6 }}>
+              <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#fff', marginBottom: 4 }}>
                 {wf.name}
               </h3>
-              <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginBottom: 16 }}>
+              <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginBottom: 14 }}>
                 {wf.description}
               </p>
               <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: '0.75rem', color: 'var(--text-dim)' }}>
@@ -114,7 +118,7 @@ export const WorkflowsPreview: React.FC = () => {
       </div>
 
       {/* Visual Pipeline Representation */}
-      <div className="glass-card" style={{ marginBottom: 28 }}>
+      <div className="card" style={{ marginBottom: 24 }}>
         <div className="card-header-row">
           <div>
             <h2 className="card-title">Live Visual Execution Pipeline</h2>
@@ -122,10 +126,10 @@ export const WorkflowsPreview: React.FC = () => {
               Current state machine configuration for <strong>{activeWorkflow.name}</strong>
             </p>
           </div>
-          <span className="badge badge-emerald">
-            <CheckCircle2 size={12} />
-            <span>FSM Schema Valid</span>
-          </span>
+          <div className="status-pill">
+            <span className="status-dot status-dot-emerald" />
+            <span style={{ color: 'var(--accent-emerald)', fontWeight: 600 }}>FSM Schema Valid</span>
+          </div>
         </div>
 
         <div className="workflow-stepper">
@@ -150,8 +154,8 @@ export const WorkflowsPreview: React.FC = () => {
                 </div>
               </div>
               {idx < activeWorkflow.stages.length - 1 && (
-                <div className="step-arrow" style={{ fontSize: '1.25rem' }}>
-                  <ArrowRight size={18} />
+                <div className="step-arrow">
+                  <ArrowRight size={16} />
                 </div>
               )}
             </React.Fragment>
@@ -160,15 +164,15 @@ export const WorkflowsPreview: React.FC = () => {
       </div>
 
       {/* Table: Configured Stages Breakdown */}
-      <div className="glass-card" style={{ padding: 0 }}>
-        <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--border-subtle)' }}>
+      <div className="card" style={{ padding: 0 }}>
+        <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border-subtle)' }}>
           <h3 className="card-title">Configured Stage Rules & Role Attribution</h3>
           <p className="card-subtitle">
             Database records read by web dashboard and Flutter mobile app to enforce stage transitions
           </p>
         </div>
 
-        <div className="table-wrapper" style={{ border: 'none' }}>
+        <div className="table-wrapper" style={{ border: 'none', borderRadius: 0 }}>
           <table className="mfgos-table">
             <thead>
               <tr>
@@ -197,20 +201,24 @@ export const WorkflowsPreview: React.FC = () => {
                     <span className="badge badge-cyan">{stage.required_role}</span>
                   </td>
                   <td>
-                    {stage.requires_qc ? (
-                      <span className="badge badge-purple">
-                        <ShieldCheck size={12} />
-                        <span>Quality Inspector Signoff</span>
-                      </span>
-                    ) : (
-                      <span style={{ color: 'var(--text-dim)', fontSize: '0.8125rem' }}>Standard Step</span>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleToggleQcGate(stage.id)}
+                      className={`badge ${stage.requires_qc ? 'badge-purple' : 'badge-slate'}`}
+                      style={{ cursor: 'pointer', border: 'none' }}
+                      title="Click to toggle mandatory QC gate"
+                    >
+                      {stage.requires_qc ? 'Mandatory QC Gate' : 'Standard Step (Enable QC)'}
+                    </button>
                   </td>
                   <td style={{ fontFamily: 'var(--font-mono)' }}>
                     {stage.estimated_duration_hours} Hours
                   </td>
                   <td>
-                    <span className="badge badge-emerald">Enforced</span>
+                    <div className="status-pill">
+                      <span className="status-dot status-dot-emerald" />
+                      <span>Enforced</span>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -224,8 +232,8 @@ export const WorkflowsPreview: React.FC = () => {
         <div className="modal-overlay">
           <div className="modal-content">
             <div className="modal-header">
-              <h3 className="modal-title">Configure Additional Manufacturing Stage</h3>
-              <button className="btn btn-secondary btn-sm" onClick={() => setAddStageModalOpen(false)}>
+              <h3 className="modal-title">Configure Additional Stage</h3>
+              <button className="icon-btn-ghost" onClick={() => setAddStageModalOpen(false)}>
                 <X size={16} />
               </button>
             </div>
@@ -299,9 +307,9 @@ export const WorkflowsPreview: React.FC = () => {
                     id="chkQc"
                     checked={requiresQc}
                     onChange={(e) => setRequiresQc(e.target.checked)}
-                    style={{ width: 18, height: 18, accentColor: 'var(--primary)', cursor: 'pointer' }}
+                    style={{ width: 16, height: 16, accentColor: 'var(--primary)', cursor: 'pointer' }}
                   />
-                  <label htmlFor="chkQc" style={{ fontSize: '0.875rem', color: '#fff', cursor: 'pointer' }}>
+                  <label htmlFor="chkQc" style={{ fontSize: '0.8125rem', color: '#fff', cursor: 'pointer' }}>
                     Require formal Quality Inspector sign-off gate before proceeding
                   </label>
                 </div>

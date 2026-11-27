@@ -10,7 +10,13 @@ import {
   Workflow, 
   UserRole,
   Organization,
-  Plant
+  Plant,
+  UserProfile,
+  BillOfMaterial,
+  MaterialExplosionRequirement,
+  ManufacturingRouting,
+  ProductionOrder,
+  ProductionOrderOperation
 } from '../types';
 
 import { 
@@ -24,7 +30,11 @@ import {
   INITIAL_OPERATIONS, 
   INITIAL_WORKFLOWS, 
   INITIAL_ORGANIZATIONS, 
-  INITIAL_PLANTS 
+  INITIAL_PLANTS,
+  INITIAL_USER,
+  INITIAL_BOMS,
+  INITIAL_ROUTINGS,
+  INITIAL_PRODUCTION_ORDERS
 } from './mockData';
 
 const STORAGE_KEYS = {
@@ -41,7 +51,11 @@ const STORAGE_KEYS = {
   WORKFLOWS: 'mfgos_workflows',
   ACTIVE_ROLE: 'mfgos_active_role',
   ACTIVE_ORG: 'mfgos_active_org_id',
-  ACTIVE_PLANT: 'mfgos_active_plant_id'
+  ACTIVE_PLANT: 'mfgos_active_plant_id',
+  CURRENT_USER: 'mfgos_current_user',
+  BOMS: 'mfgos_boms',
+  ROUTINGS: 'mfgos_routings',
+  PRODUCTION_ORDERS: 'mfgos_production_orders'
 };
 
 function getStorageItem<T>(key: string, defaultValue: T): T {
@@ -95,6 +109,43 @@ export class StorageService {
 
   static setActiveRole(role: UserRole): void {
     setStorageItem(STORAGE_KEYS.ACTIVE_ROLE, role);
+    const currentUser = this.getCurrentUser();
+    if (currentUser) {
+      this.setCurrentUser({ ...currentUser, role });
+    }
+  }
+
+  // Authentication & Session
+  static getCurrentUser(): UserProfile {
+    return getStorageItem(STORAGE_KEYS.CURRENT_USER, INITIAL_USER);
+  }
+
+  static setCurrentUser(user: UserProfile): void {
+    setStorageItem(STORAGE_KEYS.CURRENT_USER, user);
+    setStorageItem(STORAGE_KEYS.ACTIVE_ROLE, user.role);
+  }
+
+  static login(email: string, role: UserRole, fullName?: string): UserProfile {
+    const user: UserProfile = {
+      id: `usr-${Date.now()}`,
+      email: email || 'operator@mfgos.io',
+      full_name: fullName || (email ? email.split('@')[0] : 'Demo Operator'),
+      role: role || 'SUPER_ADMIN',
+      avatar_url: ''
+    };
+    this.setCurrentUser(user);
+    return user;
+  }
+
+  static logout(): void {
+    const guestUser: UserProfile = {
+      id: 'guest',
+      email: 'guest@mfgos.io',
+      full_name: 'Guest User',
+      role: 'PROD_OPERATOR',
+      avatar_url: ''
+    };
+    this.setCurrentUser(guestUser);
   }
 
   // Master Data
@@ -459,6 +510,246 @@ export class StorageService {
     return newMovement;
   }
 
+  // ============================================================================
+  // PHASE 2 METHODS: BOM, ROUTING & PRODUCTION ORDERS
+  // ============================================================================
+
+  // --- Bill of Materials (BOM) ---
+  static getBOMs(): BillOfMaterial[] {
+    return getStorageItem(STORAGE_KEYS.BOMS, INITIAL_BOMS);
+  }
+
+  static getBOMById(id: string): BillOfMaterial | undefined {
+    return this.getBOMs().find(b => b.id === id);
+  }
+
+  static saveBOM(bom: BillOfMaterial): void {
+    const boms = this.getBOMs();
+    const idx = boms.findIndex(b => b.id === bom.id);
+    if (idx >= 0) {
+      boms[idx] = bom;
+    } else {
+      boms.push(bom);
+    }
+    setStorageItem(STORAGE_KEYS.BOMS, boms);
+  }
+
+  /**
+   * Material Explosion: Computes total gross raw materials needed for a planned batch
+   * taking component scrap % into account, and checks against available warehouse stock.
+   */
+  static explodeMaterialRequirements(bomId: string, batchQuantity: number): MaterialExplosionRequirement[] {
+    const bom = this.getBOMById(bomId) || this.getBOMs()[0];
+    if (!bom) return [];
+
+    const items = this.getItems();
+    const stockList = this.getStockBalances();
+
+    return bom.components.map(comp => {
+      const item = items.find(i => i.id === comp.component_item_id);
+      const grossMultiplier = 1 + (comp.scrap_percentage / 100);
+      const totalRequired = Math.round(comp.quantity_per_unit * batchQuantity * grossMultiplier * 100) / 100;
+      
+      // Calculate total stock across all active warehouses
+      const itemStock = stockList.filter(s => s.item_id === comp.component_item_id);
+      const totalAvailable = itemStock.reduce((acc, curr) => acc + curr.current_quantity, 0);
+      const shortage = Math.max(0, totalRequired - totalAvailable);
+      const standardCost = item?.standard_cost || 0;
+
+      return {
+        component_item_id: comp.component_item_id,
+        component_sku: item?.sku || 'SKU-UNKNOWN',
+        component_name: item?.name || 'Raw Component',
+        uom: item?.uom || 'pcs',
+        unit_qty: comp.quantity_per_unit,
+        scrap_pct: comp.scrap_percentage,
+        total_required_qty: totalRequired,
+        available_qty: totalAvailable,
+        shortage_qty: shortage,
+        standard_cost: standardCost,
+        total_estimated_cost: Math.round(totalRequired * standardCost * 100) / 100
+      };
+    });
+  }
+
+  // --- Manufacturing Routings ---
+  static getRoutings(): ManufacturingRouting[] {
+    return getStorageItem(STORAGE_KEYS.ROUTINGS, INITIAL_ROUTINGS);
+  }
+
+  static getRoutingById(id: string): ManufacturingRouting | undefined {
+    return this.getRoutings().find(r => r.id === id);
+  }
+
+  static saveRouting(routing: ManufacturingRouting): void {
+    const routings = this.getRoutings();
+    const idx = routings.findIndex(r => r.id === routing.id);
+    if (idx >= 0) {
+      routings[idx] = routing;
+    } else {
+      routings.push(routing);
+    }
+    setStorageItem(STORAGE_KEYS.ROUTINGS, routings);
+  }
+
+  // --- Production Orders & Shop Floor Execution ---
+  static getProductionOrders(): ProductionOrder[] {
+    return getStorageItem(STORAGE_KEYS.PRODUCTION_ORDERS, INITIAL_PRODUCTION_ORDERS);
+  }
+
+  static getProductionOrderById(id: string): ProductionOrder | undefined {
+    return this.getProductionOrders().find(po => po.id === id);
+  }
+
+  static createProductionOrder(orderData: Partial<ProductionOrder>): ProductionOrder {
+    const orders = this.getProductionOrders();
+    const items = this.getItems();
+    const routings = this.getRoutings();
+    const operations = this.getOperations();
+    const workCenters = this.getWorkCenters();
+
+    const selectedProduct = items.find(i => i.id === orderData.product_item_id) || items[0];
+    const selectedRouting = routings.find(r => r.product_item_id === selectedProduct.id) || routings[0];
+    const orderNumber = `PO-2026-${(orders.length + 1).toString().padStart(3, '0')}`;
+
+    // Build initial operations from routing steps
+    const orderOps: ProductionOrderOperation[] = (selectedRouting?.steps || []).map((step, idx) => {
+      const op = operations.find(o => o.id === step.operation_id);
+      const wc = workCenters.find(w => w.id === step.work_center_id);
+      return {
+        id: `po-op-${Date.now()}-${idx}`,
+        production_order_id: '',
+        sequence_order: step.sequence_order,
+        operation_id: step.operation_id,
+        operation_name: op?.name || 'Standard Production Step',
+        work_center_id: step.work_center_id,
+        work_center_name: wc?.name || 'Assigned Work Center',
+        status: idx === 0 ? 'RUNNING' : 'PENDING',
+        completed_qty: 0,
+        scrap_qty: 0
+      };
+    });
+
+    const newOrder: ProductionOrder = {
+      id: `po-${Date.now()}`,
+      order_number: orderNumber,
+      product_item_id: selectedProduct.id,
+      bom_id: orderData.bom_id || (this.getBOMs()[0]?.id || 'bom-gear-01'),
+      routing_id: selectedRouting?.id || 'rt-gear-01',
+      target_quantity: orderData.target_quantity || 100,
+      completed_quantity: 0,
+      scrap_quantity: 0,
+      status: 'RELEASED',
+      batch_lot_number: orderData.batch_lot_number || `BATCH-${Date.now().toString().slice(-4)}`,
+      priority: orderData.priority || 'NORMAL',
+      start_date: orderData.start_date || new Date().toISOString().split('T')[0],
+      due_date: orderData.due_date || new Date(Date.now() + 86400000 * 5).toISOString().split('T')[0],
+      created_at: new Date().toISOString(),
+      operations: orderOps
+    };
+
+    newOrder.operations.forEach(op => { op.production_order_id = newOrder.id; });
+
+    orders.unshift(newOrder);
+    setStorageItem(STORAGE_KEYS.PRODUCTION_ORDERS, orders);
+    return newOrder;
+  }
+
+  static releaseProductionOrder(orderId: string): ProductionOrder {
+    const orders = this.getProductionOrders();
+    const order = orders.find(o => o.id === orderId);
+    if (!order) throw new Error('Order not found');
+
+    order.status = 'RELEASED';
+    if (order.operations.length > 0 && order.operations[0].status === 'PENDING') {
+      order.operations[0].status = 'RUNNING';
+      order.operations[0].started_at = new Date().toISOString();
+    }
+
+    setStorageItem(STORAGE_KEYS.PRODUCTION_ORDERS, orders);
+    return order;
+  }
+
+  static advanceOrderOperation(
+    orderId: string, 
+    operationId: string, 
+    completedDelta: number, 
+    scrapDelta: number, 
+    defectReason?: string,
+    operatorName?: string
+  ): ProductionOrder {
+    const orders = this.getProductionOrders();
+    const order = orders.find(o => o.id === orderId);
+    if (!order) throw new Error('Production order not found');
+
+    const opIdx = order.operations.findIndex(o => o.id === operationId);
+    if (opIdx < 0) throw new Error('Operation not found in order');
+
+    const currentOp = order.operations[opIdx];
+    currentOp.completed_qty += completedDelta;
+    currentOp.scrap_qty += scrapDelta;
+    if (defectReason) currentOp.defect_reason = defectReason;
+    if (operatorName) currentOp.operator_name = operatorName;
+
+    // Check if current operation is finished
+    const effectiveTotal = currentOp.completed_qty + currentOp.scrap_qty;
+    if (effectiveTotal >= order.target_quantity) {
+      currentOp.status = 'COMPLETED';
+      currentOp.completed_at = new Date().toISOString();
+
+      // Advance to next operation if exists
+      if (opIdx + 1 < order.operations.length) {
+        order.operations[opIdx + 1].status = 'RUNNING';
+        order.operations[opIdx + 1].started_at = new Date().toISOString();
+        order.status = 'IN_PROGRESS';
+      } else {
+        // All operations complete!
+        order.status = 'COMPLETED';
+        order.completed_quantity = currentOp.completed_qty;
+        order.scrap_quantity = currentOp.scrap_qty;
+
+        // Auto-receive finished goods into Finished Goods warehouse
+        const fgWh = this.getWarehouses().find(w => !w.is_production_floor && w.code.includes('FG')) || this.getWarehouses()[0];
+        try {
+          this.recordStockReceipt({
+            itemId: order.product_item_id,
+            warehouseId: fgWh.id,
+            quantity: currentOp.completed_qty,
+            referenceId: order.order_number,
+            batchLot: order.batch_lot_number,
+            remarks: `Automated receipt upon completion of ${order.order_number}`
+          });
+        } catch (e) {
+          console.warn('Could not auto-receive finished goods:', e);
+        }
+      }
+    } else {
+      order.status = 'IN_PROGRESS';
+      currentOp.status = 'RUNNING';
+    }
+
+    setStorageItem(STORAGE_KEYS.PRODUCTION_ORDERS, orders);
+    return order;
+  }
+
+  static completeProductionOrder(orderId: string): ProductionOrder {
+    const orders = this.getProductionOrders();
+    const order = orders.find(o => o.id === orderId);
+    if (!order) throw new Error('Order not found');
+
+    order.status = 'COMPLETED';
+    order.operations.forEach(op => {
+      if (op.status !== 'COMPLETED') {
+        op.status = 'COMPLETED';
+        op.completed_qty = order.target_quantity;
+      }
+    });
+    order.completed_quantity = order.target_quantity - order.scrap_quantity;
+
+    setStorageItem(STORAGE_KEYS.PRODUCTION_ORDERS, orders);
+    return order;
+  }
+
   /**
    * Reset store to clean demonstration state
    */
@@ -478,5 +769,9 @@ export class StorageService {
     setStorageItem(STORAGE_KEYS.ACTIVE_ROLE, 'SUPER_ADMIN');
     setStorageItem(STORAGE_KEYS.ACTIVE_ORG, INITIAL_ORGANIZATIONS[0].id);
     setStorageItem(STORAGE_KEYS.ACTIVE_PLANT, INITIAL_PLANTS[0].id);
+    setStorageItem(STORAGE_KEYS.CURRENT_USER, INITIAL_USER);
+    setStorageItem(STORAGE_KEYS.BOMS, INITIAL_BOMS);
+    setStorageItem(STORAGE_KEYS.ROUTINGS, INITIAL_ROUTINGS);
+    setStorageItem(STORAGE_KEYS.PRODUCTION_ORDERS, INITIAL_PRODUCTION_ORDERS);
   }
 }

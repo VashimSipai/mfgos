@@ -2,9 +2,8 @@ import React from 'react';
 import { 
   Building2, 
   Factory, 
-  ShieldCheck, 
   RotateCcw, 
-  ChevronDown
+  LogIn
 } from 'lucide-react';
 import { StorageService } from '../../services/storage';
 import { UserRole } from '../../types';
@@ -17,38 +16,38 @@ interface NavbarProps {
   onPlantChange: (plantId: string) => void;
   onRoleChange: (role: UserRole) => void;
   onResetData: () => void;
+  onOpenAuthModal?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   activeOrgId,
   activePlantId,
-  activeRole,
   onOrgChange,
   onPlantChange,
-  onRoleChange,
-  onResetData
+  onResetData,
+  onOpenAuthModal
 }) => {
+  const currentUser = StorageService.getCurrentUser();
   const organizations = StorageService.getOrganizations();
   const plants = StorageService.getPlants().filter(
     p => p.organization_id === activeOrgId
   );
 
-  const roleLabels: Record<UserRole, string> = {
-    SUPER_ADMIN: 'Super Administrator',
-    PROD_MGR: 'Production Manager',
-    PROD_OPERATOR: 'Machine Operator',
-    WHS_MGR: 'Warehouse Manager',
-    QC_INSPECTOR: 'Quality Inspector',
-    PURCHASE_MGR: 'Purchase Manager',
-    SALES_MGR: 'Sales Manager'
+  const getInitials = (name: string) => {
+    return name
+      .split(' ')
+      .map(part => part[0])
+      .join('')
+      .toUpperCase()
+      .slice(0, 2) || 'OP';
   };
 
   return (
-    <header className="top-navbar">
+    <header className="navbar">
       <div className="navbar-left">
-        {/* Multi-Tenant Organization Switcher */}
+        {/* Multi-Tenant Organization & Plant Switcher */}
         <div className="context-selector-group">
-          <Building2 size={16} style={{ color: 'var(--primary)' }} />
+          <Building2 size={15} style={{ color: 'var(--primary)', flexShrink: 0 }} />
           <select 
             className="context-selector"
             value={activeOrgId}
@@ -57,7 +56,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           >
             {organizations.map(org => (
               <option key={org.id} value={org.id}>
-                {org.name} ({org.code})
+                {org.name}
               </option>
             ))}
           </select>
@@ -65,7 +64,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div className="context-divider" />
 
           {/* Plant Switcher */}
-          <Factory size={16} style={{ color: 'var(--primary)' }} />
+          <Factory size={15} style={{ color: 'var(--text-dim)', flexShrink: 0 }} />
           <select 
             className="context-selector"
             value={activePlantId}
@@ -86,54 +85,30 @@ export const Navbar: React.FC<NavbarProps> = ({
       </div>
 
       <div className="navbar-right">
-        {/* Engine Status */}
-        <div className="system-status-chip" title="Immutable Ledger & RLS Active">
-          <div className="status-dot-pulse" />
-          <span>Ledger Engine Active</span>
-        </div>
-
-        {/* Role-Based Access Control Switcher */}
-        <div className="context-selector-group" style={{ borderColor: 'rgba(56, 189, 248, 0.3)' }}>
-          <ShieldCheck size={16} style={{ color: 'var(--primary)' }} />
-          <select 
-            className="context-selector"
-            style={{ color: 'var(--primary)', fontWeight: 600 }}
-            value={activeRole}
-            onChange={(e) => onRoleChange(e.target.value as UserRole)}
-            title="Switch Simulated Role for Demonstration"
-          >
-            {(Object.keys(roleLabels) as UserRole[]).map(role => (
-              <option key={role} value={role}>
-                Role: {roleLabels[role]}
-              </option>
-            ))}
-          </select>
-          <ChevronDown size={14} style={{ color: 'var(--primary)' }} />
-        </div>
-
-        {/* Quick Reset Button for Demonstration Data */}
+        {/* Clean Reset Button */}
         <button 
           className="btn btn-secondary btn-sm"
           onClick={onResetData}
-          title="Reset database to initial demonstration seed data"
+          title="Reset database to initial demo seeds"
         >
-          <RotateCcw size={14} />
+          <RotateCcw size={13} />
           <span>Reset Demo</span>
         </button>
 
-        {/* User Profile */}
-        <div className="user-profile-badge">
-          <div className="user-avatar" title="Authenticated User">
-            VS
+        {/* User Identity / IAM Trigger */}
+        <div 
+          className="user-profile-pill" 
+          onClick={onOpenAuthModal}
+          title="Click to switch operator profile or manage credentials"
+        >
+          <div className="user-avatar-circle">
+            {getInitials(currentUser.full_name)}
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#fff' }}>
-              Vashim Sipai
-            </span>
-            <span style={{ fontSize: '0.6875rem', color: 'var(--text-dim)' }}>
-              Chief Systems Architect
-            </span>
+          <div className="user-info-column">
+            <span className="user-name">{currentUser.full_name}</span>
+            <span className="user-role-label">{currentUser.role}</span>
           </div>
+          <LogIn size={13} style={{ color: 'var(--text-dim)', marginLeft: 4 }} />
         </div>
       </div>
     </header>
